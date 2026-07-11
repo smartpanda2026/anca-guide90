@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ANCA Planner v10.1 · Fixed Dosing Schedules</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* ... Keep all existing styles from v10.0 ... */
+        :root {
+            --primary: #1a3a5c;
+            --primary-light: #2c5282;
+            --accent: #c9a84c;
+            --success: #2d6a4f;
+            --cyc-color: #ef4444;
+            --rtx-color: #3b82f6;
+            --aza-color: #10b981;
+            --mmf-color: #8b5cf6;
+            --pred-color: #db2777;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            background: #f5f6f8; 
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; 
+            font-size: 13px; 
+            padding-bottom: 40px; 
+        }
+        
+        .container-fluid { 
+            max-width: 1400px; 
+            margin: 0 auto; 
+            padding: 12px; 
+        }
+        
+        .card { 
+            border: 1px solid #dde1e6; 
+            border-radius: 8px; 
+            margin-bottom: 12px; 
+            background: white; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+            transition: box-shadow 0.3s ease;
+        }
+        
+        .card:hover { box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        
+        .card-header { 
+            padding: 12px 20px; 
+            font-weight: 700; 
+            font-size: 1.1rem; 
+            border-radius: 8px 8px 0 0 !important; 
+        }
+        
+        .card-body { 
+            padding: 16px 20px; 
+            font-size: 0.95rem; 
+        }
+        
+        .form-label { 
+            font-size: 0.85rem; 
+            margin-bottom: 4px; 
+            font-weight: 600; 
+            color: #2d3748; 
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .form-control, .form-select { 
+            font-size: 0.95rem; 
+            padding: 8px 12px; 
+            height: auto; 
+            border-radius: 6px;
+            border: 1.5px solid #d1d5db;
+            transition: border-color 0.2s;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(44, 82, 130, 0.1);
+        }
+        
+        .btn { 
+            font-size: 0.95rem; 
+            padding: 10px 24px; 
+            font-weight: 600; 
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary { 
+            background: linear-gradient(135deg, #1a3a5c, #2c5282); 
+            border: none; 
+            color: white; 
+        }
+        
+        .btn-primary:hover { 
+            background: linear-gradient(135deg, #2c5282, #1a3a5c);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(26, 58, 92, 0.3);
+        }
+        
+        .btn-secondary { background: #6b7280; border: none; color: white; }
+        .btn-secondary:hover { background: #4b5563; }
+        .btn-success { background: var(--success); border: none; color: white; }
+        .btn-success:hover { background: #1e4a3a; }
+        
+        .auto-calculated { 
+            background: #f0f4ff !important; 
+            border: 2px solid #2c5282 !important; 
+            font-weight: 600; 
+        }
+        
+        .calculated-badge { 
+            background: #2c5282; 
+            color: white; 
+            padding: 2px 10px; 
+            border-radius: 4px; 
+            font-size: 0.7rem; 
+            font-weight: 600; 
+            margin-left: 6px; 
+        }
+        
+        /* Gantt styles */
+        .gantt-container { overflow-x: auto; padding: 8px 0; }
+        
+        .gantt-row { 
+            display: flex; 
+            align-items: center; 
+            padding: 8px 0; 
+            border-bottom: 1px solid #e9ecef; 
+            min-height: 42px; 
+        }
+        
+        .gantt-label { 
+            width: 180px; 
+            font-size: 0.9rem; 
+            font-weight: 600; 
+            color: #1a3a5c; 
+            flex-shrink: 0; 
+        }
+        
+        .gantt-track { 
+            flex: 1; 
+            height: 32px; 
+            background: #f1f5f9; 
+            border-radius: 6px; 
+            position: relative; 
+            min-width: 350px; 
+            border: 1px solid #e2e8f0;
+        }
+        
+        .gantt-bar { 
+            height: 100%; 
+            border-radius: 6px; 
+            position: absolute; 
+            top: 0; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 0.7rem; 
+            color: white; 
+            font-weight: 700; 
+            padding: 0 8px; 
+            white-space: nowrap; 
+            overflow: hidden; 
+            text-overflow: ellipsis; 
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .gantt-bar:hover { filter: brightness(1.1); transform: scaleY(1.1); }
+        
+        .gantt-bar.rtx { background: var(--rtx-color); }
+        .gantt-bar.cyc { background: var(--cyc-color); }
+        .gantt-bar.pred { background: var(--pred-color); }
+        .gantt-bar.aza { background: var(--aza-color); }
+        .gantt-bar.mmf { background: var(--mmf-color); }
+        
+        .gantt-date-label { 
+            font-size: 0.8rem; 
+            color: #4a5568; 
+            margin-left: 12px; 
+            flex-shrink: 0; 
+            min-width: 120px; 
+            font-weight: 500; 
+        }
+
+        /* Stats */
+        .stat-card { 
+            background: white; 
+            border-radius: 8px; 
+            padding: 12px 10px; 
+            text-align: center; 
+            border-top: 4px solid #1a3a5c; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+            transition: transform 0.2s;
+        }
+        
+        .stat-card:hover { transform: translateY(-2px); }
+        
+        .stat-value { font-size: 1.8rem; font-weight: 700; color: #1a3a5c; }
+        
+        .stat-label { 
+            color: #4a5568; 
+            font-size: 0.75rem; 
+            text-transform: uppercase; 
+            letter-spacing: 0.5px; 
+            font-weight: 600; 
+            margin-top: 4px;
+        }
+
+        /* Risk */
+        .risk-prominent-card { 
+            border: 2px solid #e2e8f0; 
+            border-radius: 10px; 
+            margin-bottom: 12px; 
+            overflow: hidden; 
+        }
+        
+        .risk-prominent-header { 
+            padding: 16px 24px; 
+            font-weight: 700; 
+            font-size: 1.3rem; 
+            text-transform: uppercase; 
+            letter-spacing: 1px;
+        }
+        
+        .risk-prominent-header.high-risk { 
+            background: linear-gradient(135deg, #fecaca, #fca5a5); 
+            color: #991b1b; 
+            border-bottom: 3px solid #dc2626; 
+        }
+        
+        .risk-prominent-header.moderate-risk { 
+            background: linear-gradient(135deg, #fed7aa, #fdba74); 
+            color: #9a3412; 
+            border-bottom: 3px solid #ea580c; 
+        }
+        
+        .risk-prominent-header.low-risk { 
+            background: linear-gradient(135deg, #bbf7d0, #86efac); 
+            color: #166534; 
+            border-bottom: 3px solid #16a34a; 
+        }
+        
+        .risk-prominent-body { padding: 16px 24px; font-size: 0.95rem; }
+        
+        .risk-factor-badge { 
+            display: inline-block; 
+            background: #fef3c7; 
+            border: 1px solid #f59e0b; 
+            color: #92400e; 
+            padding: 6px 14px; 
+            border-radius: 6px; 
+            margin: 3px; 
+            font-size: 0.85rem; 
+            font-weight: 600; 
+        }
+        
+        .info-box { 
+            background: linear-gradient(135deg, #f0f4ff, #e0e7ff); 
+            border-left: 4px solid #2c5282; 
+            padding: 12px 16px; 
+            border-radius: 6px; 
+            margin: 8px 0; 
+            font-size: 0.9rem; 
+        }
+        
+        .treatment-timeline-item { 
+            padding: 10px 14px; 
+            margin: 4px 0; 
+            background: #fafbfc; 
+            border-radius: 6px; 
+            border-left: 4px solid #1a3a5c; 
+            font-size: 0.9rem; 
+            transition: background 0.2s;
+        }
+        
+        .treatment-timeline-item:hover { background: #f0f4f8; }
+        
+        .drug-rtx { border-left-color: var(--rtx-color); }
+        .drug-cyc { border-left-color: var(--cyc-color); }
+        .drug-aza { border-left-color: var(--aza-color); }
+        .drug-mmf { border-left-color: var(--mmf-color); }
+        
+        .badge-rtx { 
+            background: #dbeafe; 
+            color: #1e40af; 
+            padding: 4px 12px; 
+            border-radius: 6px; 
+            font-size: 0.8rem; 
+            font-weight: 600; 
+        }
+        
+        .badge-cyc { 
+            background: #fee2e2; 
+            color: #991b1b; 
+            padding: 4px 12px; 
+            border-radius: 6px; 
+            font-size: 0.8rem; 
+            font-weight: 600; 
+        }
+        
+        .badge-aza { 
+            background: #d1fae5; 
+            color: #065f46; 
+            padding: 4px 12px; 
+            border-radius: 6px; 
+            font-size: 0.8rem; 
+            font-weight: 600; 
+        }
+        
+        .badge-mmf { 
+            background: #ede9fe; 
+            color: #5b21b6; 
+            padding: 4px 12px; 
+            border-radius: 6px; 
+            font-size: 0.8rem; 
+            font-weight: 600; 
+        }
+        
+        .total-dose-card { 
+            background: white; 
+            border: 1px solid #e2e8f0; 
+            border-radius: 8px; 
+            padding: 16px 20px; 
+            margin-bottom: 8px; 
+            text-align: center; 
+            transition: transform 0.2s;
+        }
+        
+        .total-dose-card:hover { transform: translateY(-2px); }
+        
+        .total-dose-card.cyc-card { border-top: 4px solid var(--cyc-color); }
+        .total-dose-card.pred-card { border-top: 4px solid var(--pred-color); }
+        .total-dose-card.aza-card { border-top: 4px solid var(--aza-color); }
+        
+        .total-dose-value { font-size: 2rem; font-weight: 800; color: var(--primary); margin: 8px 0; }
+        
+        .total-dose-label { 
+            font-size: 0.8rem; 
+            font-weight: 700; 
+            text-transform: uppercase; 
+            letter-spacing: 1px; 
+            color: #4a5568; 
+        }
+        
+        /* Tables */
+        .taper-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 6px; }
+        
+        .taper-table th { 
+            background: #f8f9fa; 
+            padding: 8px 12px; 
+            text-align: left; 
+            border-bottom: 2px solid #dee2e6; 
+            font-weight: 700; 
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+        
+        .taper-table td { padding: 6px 12px; border-bottom: 1px solid #e9ecef; }
+        .taper-table tr:hover { background: #f8f9fa; }
+
+        .cyc-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 6px; }
+        
+        .cyc-table th { 
+            background: #f8f9fa; 
+            padding: 10px 14px; 
+            text-align: center; 
+            border-bottom: 2px solid #dee2e6; 
+            font-weight: 700; 
+            font-size: 0.85rem;
+        }
+        
+        .cyc-table td { padding: 8px 14px; text-align: center; border-bottom: 1px solid #e9ecef; }
+        .cyc-table .total-row { background: #fef3c7; font-weight: 700; }
+        .cyc-table .highlight { color: #dc2626; font-weight: 700; }
+
+        .aza-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 6px; }
+        
+        .aza-table th { 
+            background: #f8f9fa; 
+            padding: 10px 14px; 
+            text-align: center; 
+            border-bottom: 2px solid #dee2e6; 
+            font-weight: 700; 
+        }
+        
+        .aza-table td { padding: 8px 14px; text-align: center; border-bottom: 1px solid #e9ecef; }
+        .aza-table .total-row { background: #d1fae5; font-weight: 700; }
+
+        /* BVAS */
+        .bvas-item { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            padding: 6px 12px; 
+            margin: 2px 0; 
+            background: white; 
+            border-radius: 6px; 
+            border-left: 3px solid #e2e8f0; 
+            font-size: 0.85rem; 
+        }
+        
+        .bvas-item.major { border-left-color: #dc2626; background: #fef5f5; }
+        
+        .bvas-item label { flex: 1; margin: 0; font-size: 0.85rem; font-weight: 500; }
+        .bvas-item select { width: 80px; font-size: 0.85rem; padding: 4px 8px; }
+        
+        .bvas-system-header { 
+            background: var(--primary); 
+            color: white; 
+            padding: 8px 14px; 
+            border-radius: 6px 6px 0 0; 
+            font-weight: 600; 
+            cursor: pointer; 
+            display: flex; 
+            justify-content: space-between; 
+            font-size: 0.9rem; 
+            transition: background 0.2s;
+        }
+        
+        .bvas-system-header:hover { background: var(--primary-light); }
+        
+        .bvas-system-body { 
+            padding: 8px 10px; 
+            border: 1px solid #e2e8f0; 
+            border-top: none; 
+            border-radius: 0 0 6px 6px; 
+            max-height: 250px; 
+            overflow-y: auto; 
+        }
+
+        /* Chart containers */
+        .chart-container { height: 300px; position: relative; margin: 10px 0; }
+        .monitoring-chart-container { height: 350px; position: relative; }
+
+        /* RTX dosing option */
+        .rtx-option-card {
+            border: 2px solid #3b82f6;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 8px 0;
+            background: #f0f7ff;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .rtx-option-card:hover {
+            border-color: #2563eb;
+            background: #e0f0ff;
+        }
+        
+        .rtx-option-card.selected {
+            border-color: #1e40af;
+            background: #dbeafe;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        /* CYC pulses selector */
+        .cyc-pulse-selector {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin: 8px 0;
+        }
+        
+        .cyc-pulse-btn {
+            padding: 6px 12px;
+            border: 2px solid #d1d5db;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        
+        .cyc-pulse-btn:hover {
+            border-color: #ef4444;
+            background: #fef2f2;
+        }
+        
+        .cyc-pulse-btn.selected {
+            border-color: #dc2626;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        /* Spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .saved-plans { max-height: 300px; overflow-y: auto; }
+        
+        .saved-plan-item {
+            padding: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .saved-plan-item:hover { background: #f0f4f8; }
+
+        .info-tooltip { cursor: help; border-bottom: 1px dashed #4a5568; }
+
+        .interaction-warning {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 10px 14px;
+            border-radius: 6px;
+            margin: 8px 0;
+            font-size: 0.9rem;
+        }
+
+        @media print { 
+            .no-print { display: none !important; }
+            .card { break-inside: avoid; }
+            body { font-size: 11px; }
+        }
+
+        @media (max-width: 768px) {
+            .gantt-label { width: 120px; font-size: 0.8rem; }
+            .stat-value { font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark sticky-top no-print" style="background:linear-gradient(135deg,#1a3a5c,#2c5282);padding:10px 0;">
+        <div class="container">
+            <span class="navbar-brand" style="font-size:1.4rem;font-weight:700;">🏥 ANCA Planner v10.1</span>
+            <div class="d-flex align-items-center">
+                <span class="nav-link text-white me-3" id="currentPatient" style="font-size:1rem;">New Patient</span>
+                <button class="btn btn-sm btn-outline-light me-2" onclick="showSavedPlans()" title="Load saved plan">
+                    📂 Load Plan
+                </button>
+                <button class="btn btn-sm btn-outline-light" onclick="exportToPDF()" title="Export to PDF" id="exportBtn" style="display:none;">
+                    📄 Export PDF
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-3">
+        <!-- INPUT SECTION -->
+        <div id="inputSection">
+            <div class="row">
+                <div class="col-lg-12">
+                    <div class="card">
+                        <div class="card-header" style="background:var(--primary);color:white;">
+                            <h5 class="mb-0" style="font-size:1.3rem;">📋 Patient Demographics & Treatment Parameters</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label">Patient Name</label>
+                                    <input type="text" class="form-control" id="patientName" value="Doe, John" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">MRN</label>
+                                    <input type="text" class="form-control" id="patientId" value="MRN-001234" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Date of Birth</label>
+                                    <input type="date" class="form-control" id="dob" onchange="calculateAgeAndEGFR()" value="1969-06-15" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-1">
+                                    <label class="form-label">Sex</label>
+                                    <select class="form-select" id="sex" onchange="calculateEGFR(); calculateBSA();" style="font-size:1rem;">
+                                        <option value="female">F</option>
+                                        <option value="male">M</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Age <span class="calculated-badge">Auto</span></label>
+                                    <input type="text" class="form-control auto-calculated" id="age" readonly style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">BSA (m²) <span class="calculated-badge">Auto</span></label>
+                                    <input type="text" class="form-control auto-calculated" id="bsa" readonly style="font-size:1rem;">
+                                </div>
+                            </div>
+                            <div class="row g-3 mt-2">
+                                <div class="col-md-2">
+                                    <label class="form-label">Weight (kg)</label>
+                                    <input type="number" class="form-control" id="weight" value="70" step="0.1" oninput="calculateBMI(); calculateEGFR(); calculateBSA();" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Height (cm)</label>
+                                    <input type="number" class="form-control" id="height" value="170" step="0.1" oninput="calculateBMI(); calculateBSA();" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">BMI <span class="calculated-badge">Auto</span></label>
+                                    <input type="text" class="form-control auto-calculated" id="bmi" readonly style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Treatment Start Date</label>
+                                    <input type="date" class="form-control" id="startDate" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Creatinine (μmol/L)</label>
+                                    <input type="number" class="form-control" id="creatinine" value="300" onchange="calculateEGFR()" style="font-size:1rem;">
+                                </div>
+                            </div>
+                            <div class="row g-3 mt-2">
+                                <div class="col-md-3">
+                                    <label class="form-label">eGFR <span class="calculated-badge">Auto</span></label>
+                                    <input type="text" class="form-control auto-calculated" id="egfrDisplay" readonly style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">ANCA Type</label>
+                                    <select class="form-select" id="ancaType" style="font-size:1rem;">
+                                        <option value="PR3">PR3-ANCA</option>
+                                        <option value="MPO">MPO-ANCA</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Induction Protocol</label>
+                                    <select class="form-select" id="inductionChoice" onchange="toggleInductionOptions()" style="font-size:1rem;">
+                                        <option value="1">RTX + CYC (RITUXIVAS)</option>
+                                        <option value="2">RTX alone (RAVE)</option>
+                                        <option value="3" selected>IV CYC (CYCLOPS)</option>
+                                        <option value="4">Oral CYC</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Maintenance Protocol</label>
+                                    <select class="form-select" id="maintenanceChoice" style="font-size:1rem;">
+                                        <option value="1">RTX (MAINRITSAN)</option>
+                                        <option value="2" selected>AZA 1yr → taper</option>
+                                        <option value="3">AZA Extended (4+yr)</option>
+                                        <option value="4">MMF (IMPROVE)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <!-- RTX Induction Options (shown only when RTX alone is selected) -->
+                            <div id="rtxInductionOptions" class="row g-3 mt-2" style="display:none;">
+                                <div class="col-12">
+                                    <label class="form-label">Rituximab Induction Dosing</label>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="rtx-option-card" id="rtxOption1" onclick="selectRTXOption(1)">
+                                                <strong>Option 1: Fixed Dose</strong><br>
+                                                <small>1g IV × 2 doses (Day 0 and Day 14)</small><br>
+                                                <small class="text-muted">Standard RITUXIVAS/RAVE dosing</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="rtx-option-card selected" id="rtxOption2" onclick="selectRTXOption(2)">
+                                                <strong>Option 2: BSA-Based Dose</strong><br>
+                                                <small>375 mg/m² IV weekly × 4 weeks</small><br>
+                                                <small class="text-muted" id="bsaDoseDisplay">BSA-based: 375 mg/m²</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- CYC Pulses Options (shown only when IV CYC is selected) -->
+                            <div id="cycPulsesOptions" class="row g-3 mt-2" style="display:block;">
+                                <div class="col-12">
+                                    <label class="form-label">Cyclophosphamide IV — Number of Additional q3wk Pulses</label>
+                                    <div class="cyc-pulse-selector">
+                                        <span>After 3 initial q2wk pulses, add:</span>
+                                        <button class="cyc-pulse-btn" onclick="selectCYCPulses(3)">3 more (total 6)</button>
+                                        <button class="cyc-pulse-btn selected" onclick="selectCYCPulses(4)">4 more (total 7)</button>
+                                        <button class="cyc-pulse-btn" onclick="selectCYCPulses(5)">5 more (total 8)</button>
+                                    </div>
+                                    <small class="text-muted">
+                                        CYCLOPS protocol: 3 pulses q2weeks, then additional pulses q3weeks based on clinical response
+                                    </small>
+                                    <input type="hidden" id="cycAdditionalPulses" value="4">
+                                </div>
+                            </div>
+                            
+                            <div class="row g-3 mt-2">
+                                <div class="col-md-3">
+                                    <label class="form-label">Steroid Protocol</label>
+                                    <select class="form-select" id="steroidChoice" style="font-size:1rem;">
+                                        <option value="pexivas" selected>PEXIVAS (Reduced-dose)</option>
+                                        <option value="standard">Standard-dose</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Proteinuria (g/d)</label>
+                                    <input type="number" class="form-control" id="proteinuria" value="2.5" step="0.01" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Albumin (g/L)</label>
+                                    <input type="number" class="form-control" id="albumin" value="35" step="0.1" style="font-size:1rem;">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">CRP (mg/L)</label>
+                                    <input type="number" class="form-control" id="crp" value="15" step="0.1" style="font-size:1rem;">
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-12">
+                                    <button class="btn btn-primary w-100" onclick="generateFullPlan()" style="font-size:1.2rem;padding:14px;">
+                                        🎯 Generate Comprehensive Treatment Plan
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BVAS + AKRiS (keep same) -->
+                    <div class="row mt-2">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header bg-info text-white" style="cursor:pointer;font-size:1rem;" onclick="toggleCard(this)">
+                                    <h6 class="mb-0">🩺 BVAS v3 Assessment ▸</h6>
+                                </div>
+                                <div class="card-body" style="display:none;padding:8px;max-height:400px;overflow-y:auto;" id="bvasContainer">
+                                    <div id="bvasForm"></div>
+                                    <button class="btn btn-info btn-sm w-100 mt-2" onclick="calculateBVAS()" style="font-size:0.9rem;">
+                                        Calculate BVAS Score
+                                    </button>
+                                    <div id="bvasResult" class="mt-2"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header bg-info text-white" style="cursor:pointer;font-size:1rem;" onclick="toggleCard(this)">
+                                    <h6 class="mb-0">🧬 AKRiS Score ▸</h6>
+                                </div>
+                                <div class="card-body" style="display:none;padding:10px;">
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label">Normal Glomeruli (%)</label>
+                                            <input type="number" class="form-control form-control-sm" id="normalGlom" value="15" style="font-size:0.9rem;">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label">IFTA Grade</label>
+                                            <select class="form-select form-select-sm" id="iftaGrade" style="font-size:0.9rem;">
+                                                <option value="0">0 - None</option>
+                                                <option value="1">1 - Mild (<25%)</option>
+                                                <option value="2" selected>2 - Moderate (25-50%)</option>
+                                                <option value="3">3 - Severe (>50%)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-info btn-sm w-100 mt-2" onclick="calculateAKRiS()" style="font-size:0.9rem;">
+                                        Calculate AKRiS
+                                    </button>
+                                    <div id="akrisResult" class="mt-2"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RESULTS SECTION (same as before) -->
+        <div id="resultsSection" style="display:none;">
+            <!-- Quick Stats -->
+            <div class="row mb-3" id="quickStats"></div>
+
+            <!-- Risk Assessment -->
+            <div class="risk-prominent-card" id="riskProminentCard">
+                <div class="risk-prominent-header" id="riskProminentHeader">⚠️ Risk Assessment</div>
+                <div class="risk-prominent-body" id="riskProminentBody"></div>
+            </div>
+
+            <!-- Drug Interactions -->
+            <div id="drugInteractions" class="mb-3"></div>
+
+            <!-- GANTT CHART -->
+            <div class="card mb-3">
+                <div class="card-header" style="background:var(--primary);color:white;font-size:1rem;">
+                    <h6 class="mb-0">📊 Treatment Timeline Gantt Chart</h6>
+                </div>
+                <div class="card-body" id="ganttChartContainer" style="padding:12px 20px;"></div>
+            </div>
+
+            <!-- CYCLOPHOSPHAMIDE IV TABLE -->
+            <div class="card mb-3" id="cycCard">
+                <div class="card-header" style="background:var(--cyc-color);color:white;font-size:1rem;">
+                    <h6 class="mb-0">💉 Cyclophosphamide IV — CYCLOPS Protocol (q2wk ×3 → q3wk)</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-7">
+                            <div id="cycTableContainer"></div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="chart-container">
+                                <canvas id="cycChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AZATHIOPRINE TABLE -->
+            <div class="card mb-3" id="azaCard">
+                <div class="card-header" style="background:var(--aza-color);color:white;font-size:1rem;">
+                    <h6 class="mb-0">💊 Azathioprine — Dosing Schedule & Weaning Curve</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div id="azaTableContainer"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="chart-container">
+                                <canvas id="azaChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PREDNISONE TABLE -->
+            <div class="card mb-3">
+                <div class="card-header" style="background:var(--pred-color);color:white;font-size:1rem;">
+                    <h6 class="mb-0">💊 Prednisone — Tapering Schedule & Weaning Curve</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div id="predTableContainer"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="chart-container">
+                                <canvas id="predChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MONITORING -->
+            <div class="card mb-3">
+                <div class="card-header" style="background:#2563eb;color:white;font-size:1rem;">
+                    <h6 class="mb-0">📈 Follow-up Monitoring — 36-Month Trajectory</h6>
+                </div>
+                <div class="card-body">
+                    <div class="monitoring-chart-container">
+                        <canvas id="monitoringChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Induction + Maintenance -->
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header" style="background:#2c5282;color:white;font-size:1rem;">
+                            <h6 class="mb-0">💉 Induction Phase</h6>
+                        </div>
+                        <div class="card-body" id="inductionSchedule" style="padding:12px 16px;"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header" style="background:#2d6a4f;color:white;font-size:1rem;">
+                            <h6 class="mb-0">🔄 Maintenance Phase</h6>
+                        </div>
+                        <div class="card-body" id="maintenanceSchedule" style="padding:12px 16px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Supportive Care + Infection Risk -->
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header bg-info text-white" style="font-size:1rem;">
+                            <h6 class="mb-0">🛡️ Supportive Care Recommendations</h6>
+                        </div>
+                        <div class="card-body" id="supportiveCare" style="padding:12px 16px;"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card mb-3">
+                        <div class="card-header bg-warning text-dark" style="font-size:1rem;">
+                            <h6 class="mb-0">⚠️ Infection Risk Timeline</h6>
+                        </div>
+                        <div class="card-body" id="infectionRisk" style="padding:12px 16px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Doses -->
+            <div class="row" id="totalDoseSummary"></div>
+
+            <div class="text-center mb-3 no-print">
+                <button class="btn btn-primary btn-sm me-2" onclick="window.print()">🖨️ Print Plan</button>
+                <button class="btn btn-success btn-sm me-2" onclick="saveCurrentPlan()">💾 Save Plan</button>
+                <button class="btn btn-secondary btn-sm me-2" onclick="newPlan()">📝 New Plan</button>
+            </div>
+        </div>
+
+        <!-- Saved Plans Modal -->
+        <div class="modal fade" id="savedPlansModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header" style="background:var(--primary);color:white;">
+                        <h5 class="modal-title">📂 Saved Treatment Plans</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body saved-plans" id="savedPlansList">
+                        <p class="text-muted">No saved plans found.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ==================== CONFIGURATION ====================
+        const ANCA_CONFIG = {
+            protocols: {
+                induction: {
+                    1: { name: 'RTX+CYC (RITUXIVAS)', rtx: true, cyc: true },
+                    2: { name: 'RTX alone (RAVE)', rtx: true, cyc: false },
+                    3: { name: 'IV CYC (CYCLOPS)', rtx: false, cyc: true },
+                    4: { name: 'Oral CYC', rtx: false, cyc: true }
+                },
+                maintenance: {
+                    1: { name: 'RTX (MAINRITSAN)', drug: 'rtx' },
+                    2: { name: 'AZA 1yr taper', drug: 'aza' },
+                    3: { name: 'AZA Extended', drug: 'aza' },
+                    4: { name: 'MMF (IMPROVE)', drug: 'mmf' }
+                }
+            },
+            drugInteractions: {
+                'aza': ['Allopurinol (severe - TPMT risk)', 'Warfarin (monitor INR)', 'ACE inhibitors (monitor CBC)'],
+                'cyc': ['Allopurinol (increased toxicity)', 'Succinylcholine (prolonged apnea)', 'Digoxin (decreased absorption)'],
+                'rtx': ['Live vaccines (contraindicated)', 'Other biologics (increased infection risk)'],
+                'mmf': ['Antacids (decreased absorption)', 'Cholestyramine (decreased absorption)', 'Oral contraceptives (decreased efficacy)']
+            },
+            infectionRiskTimeline: [
+                { period: 'Month 0-3', risk: 'Very High', pathogens: 'PJP, CMV, VZV, bacterial', interventions: 'PJP prophylaxis, CMV monitoring' },
+                { period: 'Month 3-6', risk: 'High', pathogens: 'PJP, VZV, encapsulated bacteria', interventions: 'Continue PJP ppx if pred >20mg' },
+                { period: 'Month 6-12', risk: 'Moderate', pathogens: 'VZV, influenza, pneumococcus', interventions: 'Vaccination updates' },
+                { period: 'Month 12-24', risk: 'Low-Moderate', pathogens: 'Community-acquired', interventions: 'Routine monitoring' },
+                { period: 'Month 24+', risk: 'Low', pathogens: 'Standard population risk', interventions: 'Age-appropriate screening' }
+            ]
+        };
+
+        // ==================== GLOBAL STATE ====================
+        let akrisData = null;
+        let bvasData = null;
+        let currentPlanData = null;
+        let calculatedEGFRvalue = null;
+        let calculatedBMIvalue = null;
+        let calculatedBSAvalue = null;
+        let rtxInductionOption = 2; // Default: BSA-based (375mg/m² ×4)
+        let cycAdditionalPulses = 4; // Default: 4 additional q3wk pulses
+        let cycChartInstance = null;
+        let azaChartInstance = null;
+        let predChartInstance = null;
+        let monitoringChartInstance = null;
+        let savedPlansModal = null;
+
+        // ==================== BVAS STRUCTURE ====================
+        const BVAS_STRUCTURE = {
+            'General': { 
+                items: [
+                    {id:'myalgia', label:'Myalgia', max:1},
+                    {id:'arthralgia', label:'Arthralgia/arthritis', max:1},
+                    {id:'fever', label:'Fever ≥38°C', max:2},
+                    {id:'weightloss', label:'Weight loss ≥2kg', max:2}
+                ] 
+            },
+            'Cutaneous': { 
+                items: [
+                    {id:'infarct', label:'Infarct', max:2},
+                    {id:'purpura', label:'Purpura', max:2},
+                    {id:'ulcer', label:'Ulcer', max:2},
+                    {id:'gangrene', label:'Gangrene', max:4, major:true}
+                ] 
+            },
+            'Mucous membranes/Eyes': { 
+                items: [
+                    {id:'mouthulcers', label:'Mouth ulcers', max:1},
+                    {id:'conjunctivitis', label:'Conjunctivitis/episcleritis', max:2},
+                    {id:'uveitis', label:'Uveitis', max:4, major:true},
+                    {id:'scleritis', label:'Scleritis', max:4, major:true}
+                ] 
+            },
+            'ENT': { 
+                items: [
+                    {id:'epistaxis', label:'Epistaxis/nasal crusting', max:2},
+                    {id:'sinusitis', label:'Sinusitis', max:2},
+                    {id:'subglottic', label:'Subglottic stenosis', max:4, major:true},
+                    {id:'sensorineuralhl', label:'Sensorineural hearing loss', max:4, major:true}
+                ] 
+            },
+            'Chest': { 
+                items: [
+                    {id:'cough', label:'Cough/dyspnea', max:2},
+                    {id:'hemoptysis', label:'Hemoptysis', max:2},
+                    {id:'alvhemorrhage', label:'Alveolar hemorrhage', max:4, major:true},
+                    {id:'respfailure', label:'Respiratory failure', max:4, major:true}
+                ] 
+            },
+            'Cardiovascular': { 
+                items: [
+                    {id:'pericarditis', label:'Pericarditis', max:2},
+                    {id:'cardiomyopathy', label:'Cardiomyopathy', max:4, major:true},
+                    {id:'chf', label:'Congestive heart failure', max:4, major:true}
+                ] 
+            },
+            'Renal': { 
+                items: [
+                    {id:'proteinuria_bvas', label:'Proteinuria >0.2g/24h', max:4, major:true},
+                    {id:'hematuria', label:'Hematuria ≥10 RBC/hpf', max:4, major:true},
+                    {id:'cr250', label:'Creatinine 250-499 μmol/L', max:4, major:true},
+                    {id:'cr500', label:'Creatinine ≥500 μmol/L', max:4, major:true}
+                ] 
+            },
+            'Nervous system': { 
+                items: [
+                    {id:'seizures', label:'Seizures', max:4, major:true},
+                    {id:'stroke', label:'CVA', max:4, major:true},
+                    {id:'mononeuritis', label:'Mononeuritis multiplex', max:4, major:true}
+                ] 
+            }
+        };
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function fmt(d) {
+            try {
+                const dt = new Date(d);
+                if (isNaN(dt.getTime())) return 'Invalid date';
+                return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+            } catch(e) { return 'Invalid date'; }
+        }
+
+        function addD(d, days) { const r = new Date(d); r.setDate(r.getDate() + days); return r; }
+        function addW(d, w) { return addD(d, w * 7); }
+        function addM(d, m) { const r = new Date(d); r.setMonth(r.getMonth() + m); return r; }
+
+        function safeParseFloat(value, defaultValue = 0) {
+            const parsed = parseFloat(value);
+            return isNaN(parsed) ? defaultValue : parsed;
+        }
+
+        function safeParseInt(value, defaultValue = 0) {
+            const parsed = parseInt(value);
+            return isNaN(parsed) ? defaultValue : parsed;
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `alert alert-${type} position-fixed top-0 end-0 m-3`;
+            toast.style.zIndex = '9999';
+            toast.style.minWidth = '300px';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // ==================== BSA CALCULATION (Mosteller formula) ====================
+        function calculateBSA() {
+            const weight = safeParseFloat(document.getElementById('weight').value);
+            const height = safeParseFloat(document.getElementById('height').value);
+            
+            if (weight > 0 && height > 0) {
+                // Mosteller formula: BSA (m²) = sqrt((height_cm × weight_kg) / 3600)
+                calculatedBSAvalue = Math.sqrt((height * weight) / 3600);
+                document.getElementById('bsa').value = calculatedBSAvalue.toFixed(2) + ' m²';
+            } else {
+                calculatedBSAvalue = null;
+                document.getElementById('bsa').value = '';
+            }
+        }
+
+        // ==================== BMI CALCULATION ====================
+        function calculateBMI() {
+            const weight = safeParseFloat(document.getElementById('weight').value);
+            const height = safeParseFloat(document.getElementById('height').value) / 100;
+            
+            if (weight > 0 && height > 0) {
+                const bmi = weight / (height * height);
+                calculatedBMIvalue = Math.round(bmi * 10) / 10;
+                document.getElementById('bmi').value = calculatedBMIvalue;
+            } else {
+                calculatedBMIvalue = null;
+                document.getElementById('bmi').value = '';
+            }
+        }
+
+        // ==================== eGFR CALCULATION ====================
+        function calculateEGFR() {
+            try {
+                const cr = safeParseFloat(document.getElementById('creatinine').value);
+                const age = safeParseInt(document.getElementById('age').value);
+                const sex = document.getElementById('sex').value;
+                
+                if (!cr || !age || cr <= 0 || age <= 0) { 
+                    calculatedEGFRvalue = null; 
+                    document.getElementById('egfrDisplay').value = ''; 
+                    return; 
+                }
+                
+                const crMg = cr / 88.4;
+                const k = sex === 'female' ? 0.7 : 0.9;
+                const alpha = sex === 'female' ? -0.241 : -0.302;
+                const gf = sex === 'female' ? 1.012 : 1.0;
+                const scrK = crMg / k;
+                
+                let egfr;
+                if (scrK <= 1) {
+                    egfr = 142 * Math.pow(scrK, alpha) * Math.pow(0.9938, age) * gf;
+                } else {
+                    egfr = 142 * Math.pow(scrK, -1.200) * Math.pow(0.9938, age) * gf;
+                }
+                
+                egfr = Math.round(egfr);
+                document.getElementById('egfrDisplay').value = egfr + ' mL/min/1.73m²';
+                calculatedEGFRvalue = egfr;
+            } catch(e) {
+                console.error('eGFR calculation error:', e);
+                calculatedEGFRvalue = null;
+                document.getElementById('egfrDisplay').value = 'Error';
+            }
+        }
+
+        function calculateAgeFromDOB() {
+            const dob = document.getElementById('dob').value;
+            if (!dob) { document.getElementById('age').value = ''; return; }
+            
+            const d = new Date(dob);
+            const t = new Date();
+            
+            if (isNaN(d.getTime())) { document.getElementById('age').value = ''; return; }
+            
+            let a = t.getFullYear() - d.getFullYear();
+            if (t.getMonth() < d.getMonth() || (t.getMonth() === d.getMonth() && t.getDate() < d.getDate())) a--;
+            
+            document.getElementById('age').value = a;
+        }
+
+        function calculateAgeAndEGFR() { 
+            calculateAgeFromDOB(); 
+            calculateBMI();
+            calculateBSA();
+            calculateEGFR(); 
+        }
+
+        function setStartDateToday() {
+            const t = new Date();
+            document.getElementById('startDate').value = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+        }
+
+        // ==================== TOGGLE FUNCTIONS ====================
+        function toggleInductionOptions() {
+            const choice = document.getElementById('inductionChoice').value;
+            document.getElementById('rtxInductionOptions').style.display = choice === '2' ? 'block' : 'none';
+            document.getElementById('cycPulsesOptions').style.display = choice === '3' ? 'block' : 'none';
+        }
+
+        function selectRTXOption(option) {
+            rtxInductionOption = option;
+            document.getElementById('rtxOption1').classList.toggle('selected', option === 1);
+            document.getElementById('rtxOption2').classList.toggle('selected', option === 2);
+            
+            // Update BSA dose display
+            if (option === 2 && calculatedBSAvalue) {
+                const dose = Math.round(375 * calculatedBSAvalue);
+                document.getElementById('bsaDoseDisplay').textContent = 
+                    `BSA-based: 375 mg/m² × ${calculatedBSAvalue.toFixed(2)} m² = ${dose} mg per dose`;
+            }
+        }
+
+        function selectCYCPulses(pulses) {
+            cycAdditionalPulses = pulses;
+            document.querySelectorAll('.cyc-pulse-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            event.target.classList.add('selected');
+            document.getElementById('cycAdditionalPulses').value = pulses;
+        }
+
+        // ==================== BVAS ====================
+        function buildBVASForm() {
+            let h = '';
+            for (const [name, data] of Object.entries(BVAS_STRUCTURE)) {
+                h += `<div class="mb-2">
+                    <div class="bvas-system-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';">
+                        ${name} ▼
+                    </div>
+                    <div class="bvas-system-body">`;
+                
+                data.items.forEach(i => {
+                    const opts = i.max === 1 ? '<option value="0">0</option><option value="1">1</option>' :
+                                 i.max === 2 ? '<option value="0">0</option><option value="1">1</option><option value="2">2</option>' :
+                                 '<option value="0">0</option><option value="4">4</option>';
+                    
+                    h += `<div class="bvas-item${i.major ? ' major' : ''}">
+                        <label>${i.label}</label>
+                        <select class="form-select form-select-sm" id="bvas-${i.id}" style="font-size:0.85rem;">${opts}</select>
+                    </div>`;
+                });
+                
+                h += `</div></div>`;
+            }
+            document.getElementById('bvasForm').innerHTML = h;
+        }
+
+        function calculateBVAS() {
+            try {
+                let total = 0, major = 0, majorList = [];
+                
+                for (const [name, data] of Object.entries(BVAS_STRUCTURE)) {
+                    data.items.forEach(i => {
+                        const el = document.getElementById(`bvas-${i.id}`);
+                        if (el) {
+                            const v = safeParseInt(el.value);
+                            total += v;
+                            if (v >= 4 && i.major) { major++; majorList.push(i.label); }
+                        }
+                    });
+                }
+                
+                let cat, color;
+                if (total === 0) { cat = 'Remission'; color = '#10b981'; }
+                else if (total <= 6) { cat = 'Low Activity'; color = '#f59e0b'; }
+                else if (total <= 14) { cat = 'Moderate Activity'; color = '#f97316'; }
+                else { cat = 'High/Severe Activity'; color = '#ef4444'; }
+                
+                bvasData = { total, category: cat, colorHex: color, majorItems: major, majorItemsList: majorList };
+                
+                document.getElementById('bvasResult').innerHTML = `
+                    <div style="padding:12px;border-radius:6px;text-align:center;
+                        background:${total===0?'#d1fae5':total<=6?'#fef3c7':total<=14?'#fed7aa':'#fecaca'};
+                        border:2px solid ${color};font-size:1rem;">
+                        <strong>BVAS: ${total}/63 - ${cat}</strong>
+                        ${major>0 ? `<br><span style="color:#dc2626;font-weight:600;">⚠️ ${major} major item(s): ${majorList.join(', ')}</span>` : ''}
+                    </div>`;
+            } catch(e) { console.error('BVAS calculation error:', e); }
+        }
+
+        // ==================== AKRiS ====================
+        function calculateAKRiS() {
+            try {
+                const cr = safeParseFloat(document.getElementById('creatinine').value);
+                const ng = safeParseFloat(document.getElementById('normalGlom').value);
+                const ifta = safeParseInt(document.getElementById('iftaGrade').value);
+                
+                if (!cr || isNaN(ng) || isNaN(ifta)) {
+                    document.getElementById('akrisResult').innerHTML = '<div class="alert alert-warning py-2">Please fill all AKRiS fields</div>';
+                    return;
+                }
+                
+                let s = 0;
+                if (cr > 450) s += 11; else if (cr >= 250) s += 4;
+                if (ng < 10) s += 7; else if (ng <= 25) s += 4;
+                if (ifta >= 2) s += 3;
+                
+                let cat = s <= 4 ? 'LOW' : s <= 11 ? 'MEDIUM' : s <= 18 ? 'HIGH' : 'VERY HIGH';
+                let surv = s <= 4 ? 96 : s <= 11 ? 75 : s <= 18 ? 49 : 12;
+                
+                akrisData = { score: s, category: cat, survival: surv };
+                
+                document.getElementById('akrisResult').innerHTML = `
+                    <div class="alert alert-${s<=4?'success':s<=11?'warning':'danger'} py-2" style="font-size:0.95rem;">
+                        <strong>AKRiS: ${s} - ${cat} Risk</strong><br>
+                        <small>Estimated 36-month renal survival: ${surv}%</small>
+                    </div>`;
+            } catch(e) { console.error('AKRiS calculation error:', e); }
+        }
+
+        // ==================== DRUG DOSING ====================
+        function calcIVCyc(age, weight, egfr) {
+            let baseMgPerKg;
+            if (age > 70) { baseMgPerKg = 10; }
+            else if (age > 60) { baseMgPerKg = 12.5; }
+            else { baseMgPerKg = 15; }
+            
+            let egfrAdjustment = 1.0;
+            if (egfr < 30) { egfrAdjustment = 0.75; }
+            else if (egfr < 45) { egfrAdjustment = 0.85; }
+            else if (egfr < 60) { egfrAdjustment = 0.90; }
+            
+            let calculatedDose = baseMgPerKg * weight * egfrAdjustment;
+            let finalDose = Math.min(Math.round(calculatedDose / 10) * 10, 1200);
+            finalDose = Math.max(finalDose, 500);
+            
+            return { 
+                dose: finalDose, 
+                baseMgPerKg: baseMgPerKg,
+                egfrAdjustment: egfrAdjustment,
+                ageCategory: age > 70 ? '>70 years' : age > 60 ? '61-70 years' : '≤60 years'
+            };
+        }
+
+        function calcRTXBSADose(bsa) {
+            // 375 mg/m² for BSA-based dosing
+            const dose = Math.round(375 * bsa);
+            return { dose: dose, dosePerM2: 375, bsa: bsa };
+        }
+
+        function calcOralCyc(age, weight, egfr) { 
+            let base = age > 70 ? 1.0 : age > 60 ? 1.5 : 2.0; 
+            if (egfr < 30) base = Math.max(0.5, base - 0.5);
+            return { dose: Math.min(Math.round(base * weight), 200) }; 
+        }
+
+        function calcAZA(weight) { 
+            const dose = Math.round(1.75 * weight / 25) * 25;
+            return { dose: Math.min(dose, 200) }; 
+        }
+
+        function getPexivasTaper(weight) {
+            let t = [];
+            
+            if (weight < 50) {
+                t = [[1,50],[2,25],[3,20],[4,20],[5,15],[6,15],[7,12.5],[8,12.5],[9,10],[10,10],[11,7.5],[12,7.5],[13,6],[14,6]];
+                for (let wk=15; wk<=52; wk++) t.push([wk,5]);
+            } else if (weight <= 75) {
+                t = [[1,60],[2,30],[3,25],[4,25],[5,20],[6,20],[7,15],[8,15],[9,12.5],[10,12.5],[11,10],[12,10],[13,7.5],[14,7.5]];
+                for (let wk=15; wk<=52; wk++) t.push([wk,5]);
+            } else {
+                t = [[1,75],[2,40],[3,30],[4,30],[5,25],[6,25],[7,20],[8,20],[9,15],[10,15],[11,12.5],[12,12.5],[13,10],[14,10],[15,7.5],[16,7.5],[17,7.5],[18,7.5]];
+                for (let wk=19; wk<=52; wk++) t.push([wk,5]);
+            }
+            
+            return t;
+        }
+
+        function calculateTotalPrednisone(taper) {
+            return taper.reduce((total, [week, dose]) => total + dose * 7, 0);
+        }
+
+        function getStandardTaper(weight) {
+            const startingDose = Math.min(Math.round(weight), 80);
+            let t = [];
+            
+            t.push([1, startingDose]);
+            for (let wk = 2; wk <= 4; wk++) t.push([wk, startingDose]);
+            for (let wk = 5; wk <= 8; wk++) t.push([wk, Math.round(startingDose * 0.75)]);
+            for (let wk = 9; wk <= 12; wk++) t.push([wk, Math.round(startingDose * 0.5)]);
+            for (let wk = 13; wk <= 16; wk++) t.push([wk, Math.round(startingDose * 0.3)]);
+            for (let wk = 17; wk <= 20; wk++) t.push([wk, 15]);
+            for (let wk = 21; wk <= 24; wk++) t.push([wk, 10]);
+            for (let wk = 25; wk <= 52; wk++) t.push([wk, 7.5]);
+            
+            return t;
+        }
+
+        // ==================== SCHEDULE GENERATORS ====================
+        function generateAZASchedule(data) {
+            const azaDose = calcAZA(data.weight);
+            const startDose = azaDose.dose;
+            const isExtended = data.maintenanceChoice === 3;
+            const totalMonths = isExtended ? 72 : 24;
+            const schedule = [];
+            
+            const initialDuration = isExtended ? 21 : 12;
+            
+            schedule.push({
+                phase: isExtended ? 'Phase 1: Full dose maintenance' : 'Initial: Full dose',
+                startMonth: 0,
+                endMonth: initialDuration,
+                dose: startDose,
+                note: isExtended ? `1.75mg/kg/day × ${initialDuration} months` : `1.75mg/kg/day × ${initialDuration} months`
+            });
+            
+            let currentMonth = initialDuration;
+            let weanDose = startDose;
+            let weanStep = 1;
+            
+            while (weanDose > 0 && currentMonth < totalMonths) {
+                weanDose = Math.max(0, weanDose - 25);
+                const endMonth = Math.min(currentMonth + 3, totalMonths);
+                
+                if (weanDose > 0) {
+                    schedule.push({
+                        phase: `Wean Step ${weanStep}`,
+                        startMonth: currentMonth,
+                        endMonth: endMonth,
+                        dose: weanDose,
+                        note: `Reduce by 25mg to ${weanDose}mg/day`
+                    });
+                } else {
+                    schedule.push({
+                        phase: 'Discontinuation',
+                        startMonth: currentMonth,
+                        endMonth: endMonth,
+                        dose: 0,
+                        note: 'STOP AZATHIOPRINE'
+                    });
+                }
+                
+                currentMonth = endMonth;
+                weanStep++;
+            }
+            
+            return { schedule, startDose, totalMonths, isExtended };
+        }
+
+        function generateCycSchedule(data) {
+            // CYCLOPS protocol: q2wk × 3, then q3wk × additional pulses
+            const st = addD(data.startDate, 1); // Start 1 day after treatment initiation
+            const ivDose = calcIVCyc(data.age, data.weight, data.egfr);
+            const doses = [];
+            let cumulative = 0;
+            
+            // First 3 pulses: q2 weeks (days 0, 14, 28)
+            const q2wkIntervals = [0, 14, 28];
+            
+            q2wkIntervals.forEach((day, i) => {
+                const date = addD(st, day);
+                cumulative += ivDose.dose;
+                doses.push({
+                    dose: ivDose.dose,
+                    date: date,
+                    week: Math.round(day / 7) + 1,
+                    cumulative: cumulative,
+                    label: `Pulse ${i+1} (q2wk)`
+                });
+            });
+            
+            // Additional pulses: q3 weeks after the last q2wk pulse
+            const additionalPulses = cycAdditionalPulses;
+            const lastQ2wkDay = 28; // Day of 3rd pulse
+            
+            for (let i = 0; i < additionalPulses; i++) {
+                const day = lastQ2wkDay + (i + 1) * 21; // q3 weeks = 21 days
+                const date = addD(st, day);
+                cumulative += ivDose.dose;
+                doses.push({
+                    dose: ivDose.dose,
+                    date: date,
+                    week: Math.round(day / 7) + 1,
+                    cumulative: cumulative,
+                    label: `Pulse ${i + 4} (q3wk)`
+                });
+            }
+            
+            const totalPulses = 3 + additionalPulses;
+            
+            return { 
+                doses, 
+                totalMg: cumulative, 
+                totalG: (cumulative / 1000).toFixed(1), 
+                dosePerPulse: ivDose.dose,
+                startDate: st,
+                ivDoseDetails: ivDose,
+                totalPulses: totalPulses,
+                additionalPulses: additionalPulses
+            };
+        }
+
+        function generateMonitoringData(data) {
+            const months = Array.from({length: 37}, (_, i) => i);
+            const baseEgfr = data.egfr;
+            
+            const egfrVals = months.map(m => {
+                let val;
+                if (m <= 6) {
+                    val = baseEgfr + (60 - baseEgfr) * (1 - Math.exp(-m/3));
+                } else {
+                    val = 60 - (m - 6) * 0.15;
+                }
+                return Math.max(Math.round(val), 5);
+            });
+            
+            const baseProt = safeParseFloat(document.getElementById('proteinuria')?.value) || 2.5;
+            
+            const protVals = months.map(m => {
+                let val = baseProt * Math.exp(-m/2.5) + 0.15;
+                return Math.round(val * 100) / 100;
+            });
+            
+            const baseAcr = baseProt * 15;
+            const acrVals = months.map(m => {
+                let val = baseAcr * Math.exp(-m/2.5) + 2;
+                return Math.round(val * 10) / 10;
+            });
+            
+            return { months, egfrVals, protVals, acrVals, baseEgfr, baseProt, baseAcr };
+        }
+
+        // ==================== MAIN PLAN GENERATION ====================
+        function generateFullPlan() {
+            try {
+                if (!calculatedEGFRvalue) calculateEGFR();
+                if (!calculatedBSAvalue) calculateBSA();
+                if (!calculatedBMIvalue) calculateBMI();
+                
+                const startDateValue = document.getElementById('startDate').value;
+                if (!startDateValue) {
+                    showToast('Please select a treatment start date', 'warning');
+                    return;
+                }
+                
+                if (!calculatedEGFRvalue || calculatedEGFRvalue <= 0) {
+                    showToast('Invalid eGFR. Please check creatinine and age values.', 'warning');
+                    return;
+                }
+                
+                const data = {
+                    patientName: document.getElementById('patientName').value || 'Unknown',
+                    patientId: document.getElementById('patientId').value || 'N/A',
+                    dob: document.getElementById('dob').value,
+                    age: safeParseInt(document.getElementById('age').value) || 55,
+                    sex: document.getElementById('sex').value,
+                    weight: safeParseFloat(document.getElementById('weight').value) || 70,
+                    height: safeParseFloat(document.getElementById('height').value) || 170,
+                    bmi: calculatedBMIvalue || 24,
+                    bsa: calculatedBSAvalue || 1.8,
+                    creatinine: safeParseFloat(document.getElementById('creatinine').value) || 300,
+                    egfr: calculatedEGFRvalue || 25,
+                    proteinuria: safeParseFloat(document.getElementById('proteinuria')?.value) || 2.5,
+                    albumin: safeParseFloat(document.getElementById('albumin')?.value) || 35,
+                    crp: safeParseFloat(document.getElementById('crp')?.value) || 15,
+                    ancaType: document.getElementById('ancaType').value,
+                    inductionChoice: safeParseInt(document.getElementById('inductionChoice').value),
+                    maintenanceChoice: safeParseInt(document.getElementById('maintenanceChoice').value),
+                    steroidChoice: document.getElementById('steroidChoice').value,
+                    startDate: new Date(startDateValue),
+                    rtxInductionOption: rtxInductionOption,
+                    cycAdditionalPulses: cycAdditionalPulses,
+                    timestamp: new Date().toISOString()
+                };
+                
+                const st = new Date(data.startDate);
+                const schedule = [];
+                let inductionEnd;
+                
+                // Add prednisone (start 1 day after treatment start)
+                const predStart = addD(st, 1);
+                let taper, predLabel;
+                
+                if (data.steroidChoice === 'pexivas') {
+                    taper = getPexivasTaper(data.weight);
+                    predLabel = 'Prednisone (PEXIVAS)';
+                } else {
+                    taper = getStandardTaper(data.weight);
+                    predLabel = 'Prednisone (Standard)';
+                }
+                
+                const totalPred = calculateTotalPrednisone(taper);
+                const predEnd = addW(predStart, 52);
+                schedule.push({ 
+                    drug: predLabel, 
+                    start: new Date(predStart), 
+                    end: predEnd, 
+                    color: 'pred', 
+                    dose: `${taper[0][1]}mg/d initial, taper over 52 weeks`,
+                    totalDose: totalPred
+                });
+                
+                // Add induction therapy
+                switch (data.inductionChoice) {
+                    case 1: // RTX + CYC (RITUXIVAS)
+                        // RTX 1g ×2 (Day 0 and Day 14)
+                        const rtxStart1 = addD(st, 1);
+                        schedule.push({ 
+                            drug: 'Rituximab (Induction)', 
+                            start: new Date(rtxStart1), 
+                            end: addW(rtxStart1, 2), 
+                            color: 'rtx', 
+                            dose: '1000mg IV ×2 (Day 1, Day 15)' 
+                        });
+                        
+                        // CYC (same as CYCLOPS)
+                        const cycStart1 = addD(st, 1);
+                        const cycSchedule1 = generateCycSchedule(data);
+                        const cycEnd1 = cycSchedule1.doses[cycSchedule1.doses.length - 1].date;
+                        schedule.push({ 
+                            drug: 'Cyclophosphamide IV', 
+                            start: new Date(cycStart1), 
+                            end: cycEnd1, 
+                            color: 'cyc', 
+                            dose: `${cycSchedule1.dosePerPulse}mg ×${cycSchedule1.totalPulses} (CYCLOPS)` 
+                        });
+                        inductionEnd = cycEnd1;
+                        break;
+                        
+                    case 2: // RTX alone (RAVE)
+                        const rtxStart2 = addD(st, 1);
+                        
+                        if (data.rtxInductionOption === 1) {
+                            // Fixed dose: 1g ×2
+                            schedule.push({ 
+                                drug: 'Rituximab (Induction)', 
+                                start: new Date(rtxStart2), 
+                                end: addW(rtxStart2, 2), 
+                                color: 'rtx', 
+                                dose: '1000mg IV ×2 (Day 1, Day 15)' 
+                            });
+                            inductionEnd = addW(rtxStart2, 2);
+                        } else {
+                            // BSA-based: 375mg/m² ×4 weekly
+                            const rtxDose = calcRTXBSADose(data.bsa);
+                            schedule.push({ 
+                                drug: 'Rituximab (Induction)', 
+                                start: new Date(rtxStart2), 
+                                end: addW(rtxStart2, 3), 
+                                color: 'rtx', 
+                                dose: `${rtxDose.dose}mg IV weekly ×4 (375mg/m²)` 
+                            });
+                            inductionEnd = addW(rtxStart2, 3);
+                        }
+                        break;
+                        
+                    case 3: // IV CYC (CYCLOPS)
+                        const cycStart3 = addD(st, 1);
+                        const cycSchedule3 = generateCycSchedule(data);
+                        const cycEnd3 = cycSchedule3.doses[cycSchedule3.doses.length - 1].date;
+                        schedule.push({ 
+                            drug: 'Cyclophosphamide IV', 
+                            start: new Date(cycStart3), 
+                            end: cycEnd3, 
+                            color: 'cyc', 
+                            dose: `${cycSchedule3.dosePerPulse}mg ×${cycSchedule3.totalPulses} (q2wk×3 → q3wk)` 
+                        });
+                        inductionEnd = cycEnd3;
+                        break;
+                        
+                    case 4: // Oral CYC
+                        const oc = calcOralCyc(data.age, data.weight, data.egfr);
+                        const cycStart4 = addD(st, 1);
+                        const cycEnd4 = addM(cycStart4, 3);
+                        schedule.push({ 
+                            drug: 'Cyclophosphamide Oral', 
+                            start: new Date(cycStart4), 
+                            end: cycEnd4, 
+                            color: 'cyc', 
+                            dose: `${oc.dose}mg/day ×3 months` 
+                        });
+                        inductionEnd = cycEnd4;
+                        break;
+                        
+                    default: 
+                        inductionEnd = addW(st, 12);
+                }
+                
+                // Add maintenance therapy
+                let maintStart, maintEnd;
+                switch (data.maintenanceChoice) {
+                    case 1: // RTX maintenance
+                        maintStart = addM(st, 4);
+                        const rtxMaintEnd = addM(st, 36);
+                        schedule.push({ 
+                            drug: 'Rituximab Maintenance', 
+                            start: maintStart, 
+                            end: rtxMaintEnd, 
+                            color: 'rtx', 
+                            dose: '500mg IV q6mo (Mo 4,10,16,22,28,34)' 
+                        });
+                        maintEnd = rtxMaintEnd;
+                        break;
+                        
+                    case 2: // AZA 1yr
+                        maintStart = addD(inductionEnd, 14);
+                        const aza1 = calcAZA(data.weight);
+                        const azaEnd1 = addM(maintStart, 24);
+                        schedule.push({ 
+                            drug: 'Azathioprine', 
+                            start: maintStart, 
+                            end: azaEnd1, 
+                            color: 'aza', 
+                            dose: `${aza1.dose}mg/day → taper over 1 year` 
+                        });
+                        maintEnd = azaEnd1;
+                        break;
+                        
+                    case 3: // AZA Extended
+                        maintStart = addD(inductionEnd, 14);
+                        const aza2 = calcAZA(data.weight);
+                        const azaEnd2 = addM(maintStart, 72);
+                        schedule.push({ 
+                            drug: 'Azathioprine (Extended)', 
+                            start: maintStart, 
+                            end: azaEnd2, 
+                            color: 'aza', 
+                            dose: `${aza2.dose}mg/day → long taper over 4+ years` 
+                        });
+                        maintEnd = azaEnd2;
+                        break;
+                        
+                    case 4: // MMF
+                        maintStart = addD(inductionEnd, 14);
+                        const mmfEnd = addM(maintStart, 24);
+                        schedule.push({ 
+                            drug: 'Mycophenolate Mofetil', 
+                            start: maintStart, 
+                            end: mmfEnd, 
+                            color: 'mmf', 
+                            dose: '1000mg BID ×2 years' 
+                        });
+                        maintEnd = mmfEnd;
+                        break;
+                        
+                    default: 
+                        maintStart = addM(st, 4); 
+                        maintEnd = addM(st, 36);
+                }
+                
+                schedule.sort((a, b) => a.start - b.start);
+                
+                currentPlanData = { 
+                    patient: data, 
+                    schedule, 
+                    inductionEnd, 
+                    maintStart, 
+                    maintEnd,
+                    totalPrednisone: totalPred
+                };
+                
+                // Generate detailed schedules
+                const cycSchedule = (data.inductionChoice === 1 || data.inductionChoice === 3) ? 
+                    generateCycSchedule(data) : null;
+                const azaSchedule = (data.maintenanceChoice === 2 || data.maintenanceChoice === 3) ? 
+                    generateAZASchedule(data) : null;
+                const monitoringData = generateMonitoringData(data);
+                
+                // Render everything
+                renderGantt(schedule);
+                renderQuickStats(data);
+                renderRisk(data);
+                renderDrugInteractions(data);
+                renderInfectionRisk();
+                renderInduction(data, schedule);
+                renderMaintenance(data, schedule);
+                renderSupportive(data);
+                renderTotalDoses(data, cycSchedule, azaSchedule);
+                
+                if (cycSchedule) {
+                    renderCycTable(cycSchedule, data);
+                    renderCycChart(cycSchedule);
+                    document.getElementById('cycCard').style.display = 'block';
+                } else {
+                    document.getElementById('cycCard').style.display = 'none';
+                }
+                
+                if (azaSchedule) {
+                    renderAZATable(azaSchedule, data);
+                    renderAZAChart(azaSchedule, data);
+                    document.getElementById('azaCard').style.display = 'block';
+                } else {
+                    document.getElementById('azaCard').style.display = 'none';
+                }
+                
+                renderPredTableAndChart(data);
+                renderMonitoringChart(monitoringData, data);
+                
+                document.getElementById('inputSection').style.display = 'none';
+                document.getElementById('resultsSection').style.display = 'block';
+                document.getElementById('currentPatient').textContent = data.patientName;
+                document.getElementById('exportBtn').style.display = 'inline-block';
+                
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                showToast('Treatment plan generated successfully!', 'success');
+                
+            } catch(e) {
+                console.error('Plan generation error:', e);
+                showToast('Error generating plan. Please check all inputs.', 'danger');
+            }
+        }
+
+        // ==================== RENDER FUNCTIONS (Keep all existing render functions from v10.0) ====================
+        function renderGantt(schedule) {
+            const container = document.getElementById('ganttChartContainer');
+            if (!schedule || schedule.length === 0) { 
+                container.innerHTML = '<small class="text-muted">No medications scheduled</small>'; 
+                return; 
+            }
+            
+            const allDates = schedule.flatMap(s => [s.start, s.end]);
+            const startDate = new Date(Math.min(...allDates));
+            const endDate = new Date(Math.max(...allDates));
+            const totalDays = Math.max(1, (endDate - startDate) / (1000 * 60 * 60 * 24));
+            
+            let html = `<div class="gantt-container">
+                <div style="font-size:0.85rem;color:#4a5568;margin-bottom:8px;font-weight:500;">
+                    Treatment Timeline: ${fmt(startDate)} → ${fmt(endDate)} (${Math.round(totalDays/30)} months)
+                </div>`;
+            
+            schedule.forEach(item => {
+                const start = new Date(item.start);
+                const end = new Date(item.end);
+                const startOffset = (start - startDate) / (1000 * 60 * 60 * 24);
+                const duration = (end - start) / (1000 * 60 * 60 * 24);
+                const leftPct = Math.max(0, (startOffset / totalDays) * 100);
+                const widthPct = Math.max(2, (duration / totalDays) * 100);
+                
+                html += `<div class="gantt-row">
+                    <div class="gantt-label">${item.drug}</div>
+                    <div class="gantt-track">
+                        <div class="gantt-bar ${item.color}" style="left:${leftPct}%;width:${widthPct}%;" title="${item.dose}">
+                            ${item.dose || ''}
+                        </div>
+                    </div>
+                    <div class="gantt-date-label">${fmt(start)} → ${fmt(end)}</div>
+                </div>`;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function renderQuickStats(data) {
+            document.getElementById('quickStats').innerHTML = `
+                <div class="col-md-2"><div class="stat-card"><div class="stat-value">${data.egfr}</div><div class="stat-label">eGFR</div></div></div>
+                <div class="col-md-2"><div class="stat-card"><div class="stat-value">${data.bsa.toFixed(2)}</div><div class="stat-label">BSA (m²)</div></div></div>
+                <div class="col-md-3"><div class="stat-card"><div class="stat-value" style="font-size:1.2rem;">${ANCA_CONFIG.protocols.induction[data.inductionChoice].name}</div><div class="stat-label">Induction</div></div></div>
+                <div class="col-md-3"><div class="stat-card"><div class="stat-value" style="font-size:1.2rem;">${ANCA_CONFIG.protocols.maintenance[data.maintenanceChoice].name}</div><div class="stat-label">Maintenance</div></div></div>
+                <div class="col-md-2"><div class="stat-card"><div class="stat-value" style="font-size:1.1rem;">${fmt(data.startDate)}</div><div class="stat-label">Start Date</div></div></div>
+            `;
+        }
+
+        function renderRisk(data) {
+            let score = 0, factors = [];
+            if (data.ancaType === 'PR3') { score += 2; factors.push('PR3-ANCA'); }
+            if (data.age < 60) { score += 1; factors.push('Age <60'); }
+            if (data.egfr < 30) { score += 2; factors.push('eGFR <30'); }
+            else if (data.egfr < 60) { score += 1; factors.push('eGFR <60'); }
+            if (bvasData && bvasData.total >= 15) { score += 2; factors.push('BVAS ≥15'); }
+            else if (bvasData && bvasData.total >= 8) { score += 1; factors.push('BVAS ≥8'); }
+            if (akrisData && ['HIGH','VERY HIGH'].includes(akrisData.category)) { score += 2; factors.push(`AKRiS: ${akrisData.category}`); }
+            else if (akrisData && akrisData.category === 'MEDIUM') { score += 1; factors.push('AKRiS: MEDIUM'); }
+            if (data.proteinuria > 3) { score += 1; factors.push('Proteinuria >3g/d'); }
+            
+            const cat = score >= 6 ? 'High' : score >= 3 ? 'Moderate' : 'Low';
+            const cls = cat === 'High' ? 'high-risk' : cat === 'Moderate' ? 'moderate-risk' : 'low-risk';
+            
+            let recommendation;
+            if (cat === 'High') recommendation = 'Extended maintenance (36+ mo). Monitor q1-3mo.';
+            else if (cat === 'Moderate') recommendation = 'Standard maintenance (18-24 mo). Monitor q3-6mo.';
+            else recommendation = 'Standard maintenance (12-18 mo). Routine monitoring.';
+            
+            document.getElementById('riskProminentHeader').className = `risk-prominent-header ${cls}`;
+            document.getElementById('riskProminentHeader').innerHTML = `⚠️ Relapse Risk: <span style="font-size:1.5rem;">${cat}</span> (Score: ${score}/10)`;
+            document.getElementById('riskProminentBody').innerHTML = `
+                <div class="row"><div class="col-md-7"><strong>Risk Factors:</strong><br>
+                ${factors.length ? factors.map(f => `<span class="risk-factor-badge">${f}</span>`).join(' ') : '<span class="text-success">None identified</span>'}
+                </div><div class="col-md-5"><div class="info-box"><strong>Recommendation:</strong> ${recommendation}</div></div></div>`;
+        }
+
+        function renderDrugInteractions(data) {
+            const container = document.getElementById('drugInteractions');
+            const interactions = new Set();
+            
+            if (data.maintenanceChoice === 2 || data.maintenanceChoice === 3) {
+                ANCA_CONFIG.drugInteractions.aza.forEach(i => interactions.add(`AZA: ${i}`));
+            }
+            if (data.inductionChoice === 1 || data.inductionChoice === 3 || data.inductionChoice === 4) {
+                ANCA_CONFIG.drugInteractions.cyc.forEach(i => interactions.add(`CYC: ${i}`));
+            }
+            if (data.inductionChoice === 1 || data.inductionChoice === 2 || data.maintenanceChoice === 1) {
+                ANCA_CONFIG.drugInteractions.rtx.forEach(i => interactions.add(`RTX: ${i}`));
+            }
+            if (data.maintenanceChoice === 4) {
+                ANCA_CONFIG.drugInteractions.mmf.forEach(i => interactions.add(`MMF: ${i}`));
+            }
+            
+            if (interactions.size > 0) {
+                container.innerHTML = `<div class="interaction-warning"><strong>⚠️ Important Drug Interactions:</strong>
+                    <ul class="mb-0 mt-2">${Array.from(interactions).map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+            } else { container.innerHTML = ''; }
+        }
+
+        function renderInfectionRisk() {
+            const container = document.getElementById('infectionRisk');
+            let html = '<div style="font-size:0.9rem;">';
+            
+            ANCA_CONFIG.infectionRiskTimeline.forEach(period => {
+                const riskColor = period.risk === 'Very High' ? '#dc2626' : period.risk === 'High' ? '#ea580c' : 
+                                period.risk === 'Moderate' ? '#f59e0b' : period.risk === 'Low-Moderate' ? '#84cc16' : '#10b981';
+                
+                html += `<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+                    <div style="display:flex;justify-content:space-between;">
+                        <strong>${period.period}</strong>
+                        <span style="background:${riskColor};color:white;padding:2px 10px;border-radius:4px;font-size:0.8rem;">${period.risk}</span>
+                    </div>
+                    <small style="color:#4a5568;">Pathogens: ${period.pathogens}<br>Interventions: ${period.interventions}</small>
+                </div>`;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function renderInduction(data, schedule) {
+            const protocolName = ANCA_CONFIG.protocols.induction[data.inductionChoice].name;
+            const drugs = schedule.filter(d => 
+                ['Rituximab (Induction)','Cyclophosphamide IV','Cyclophosphamide Oral'].includes(d.drug)
+            );
+            
+            let html = `<strong style="font-size:1.1rem;">${protocolName}</strong><br>
+                <span style="font-size:0.9rem;color:#4a5568;">Start: ${fmt(addD(data.startDate, 1))} (Day 1 of treatment)</span>
+                <hr style="margin:8px 0;">`;
+            
+            drugs.forEach(d => {
+                const cls = d.drug.includes('Rituximab') ? 'drug-rtx' : 'drug-cyc';
+                const badge = d.drug.includes('Rituximab') ? 'badge-rtx' : 'badge-cyc';
+                html += `<div class="treatment-timeline-item ${cls}">
+                    <div class="d-flex justify-content-between"><span><strong>${fmt(d.start)}</strong> → ${fmt(d.end)}</span><span class="${badge}">${d.dose}</span></div>
+                </div>`;
+            });
+            
+            document.getElementById('inductionSchedule').innerHTML = html;
+        }
+
+        function renderMaintenance(data, schedule) {
+            const protocolName = ANCA_CONFIG.protocols.maintenance[data.maintenanceChoice].name;
+            const drugs = schedule.filter(d => 
+                ['Rituximab Maintenance','Azathioprine','Azathioprine (Extended)','Mycophenolate Mofetil'].includes(d.drug)
+            );
+            
+            let html = `<strong style="font-size:1.1rem;">${protocolName}</strong><br>
+                <span style="font-size:0.9rem;color:#4a5568;">Starts: ${currentPlanData ? fmt(currentPlanData.maintStart) : '—'}</span>
+                <hr style="margin:8px 0;">`;
+            
+            drugs.forEach(d => {
+                let cls, badge;
+                if (d.drug.includes('Rituximab')) { cls = 'drug-rtx'; badge = 'badge-rtx'; }
+                else if (d.drug.includes('Azathioprine')) { cls = 'drug-aza'; badge = 'badge-aza'; }
+                else { cls = 'drug-mmf'; badge = 'badge-mmf'; }
+                
+                html += `<div class="treatment-timeline-item ${cls}">
+                    <div class="d-flex justify-content-between"><span><strong>${fmt(d.start)}</strong> → ${fmt(d.end)}</span><span class="${badge}">${d.dose}</span></div>
+                </div>`;
+            });
+            
+            document.getElementById('maintenanceSchedule').innerHTML = html;
+        }
+
+        function renderSupportive(data) {
+            const items = [
+                'PPI: Pantoprazole 40mg/day while pred >5mg',
+                'PJP ppx: TMP-SMX DS 3×/wk',
+                'Ca 1000-1200mg + VitD 800-1000 IU/d',
+                'Consider bisphosphonate if pred >7.5mg ×3mo',
+                'BP target <130/80 mmHg',
+                'Lipid monitoring (statins if indicated)',
+                'Diabetes screening (HbA1c q3-6mo)'
+            ];
+            
+            if (data.maintenanceChoice === 2 || data.maintenanceChoice === 3) {
+                items.push('🧬 Check TPMT before AZA');
+                items.push('📊 CBC, LFTs q2wk initially, then q3mo');
+            }
+            if (data.inductionChoice === 1 || data.maintenanceChoice === 1) {
+                items.push('💉 Pre-medicate before RTX');
+                items.push('🩸 Check immunoglobulins before each RTX');
+            }
+            if (data.inductionChoice === 3 || data.inductionChoice === 4) {
+                items.push('💧 High fluid intake with CYC (>2L/d)');
+                items.push('🩸 CBC weekly during CYC induction');
+            }
+            
+            document.getElementById('supportiveCare').innerHTML = `
+                <ul class="list-unstyled mb-1" style="font-size:0.95rem;">${items.map(s => `<li style="padding:4px 0;">• ${s}</li>`).join('')}</ul>`;
+        }
+
+        function renderTotalDoses(data, cycSchedule, azaSchedule) {
+            let cycTotal = 'N/A';
+            if (cycSchedule) {
+                cycTotal = `${cycSchedule.totalMg.toLocaleString()} mg (${cycSchedule.totalG} g)`;
+            } else if (data.inductionChoice === 4) {
+                const oc = calcOralCyc(data.age, data.weight, data.egfr);
+                const total = oc.dose * 90;
+                cycTotal = `${total.toLocaleString()} mg (${(total/1000).toFixed(1)} g)`;
+            }
+            
+            const predTotal = currentPlanData ? `${(currentPlanData.totalPrednisone/1000).toFixed(1)} g` : 'N/A';
+            
+            let azaTotal = 'N/A';
+            if (azaSchedule) {
+                const azaDose = calcAZA(data.weight);
+                const totalMonths = data.maintenanceChoice === 3 ? 72 : 24;
+                const totalMg = Math.round(azaDose.dose * 30 * totalMonths * 0.7);
+                azaTotal = `${(totalMg/1000).toFixed(1)} g`;
+            }
+            
+            document.getElementById('totalDoseSummary').innerHTML = `
+                <div class="col-md-4"><div class="total-dose-card cyc-card"><div class="total-dose-label">Total CYC</div><div class="total-dose-value">${cycTotal}</div></div></div>
+                <div class="col-md-4"><div class="total-dose-card pred-card"><div class="total-dose-label">Total Prednisone</div><div class="total-dose-value">${predTotal}</div></div></div>
+                <div class="col-md-4"><div class="total-dose-card aza-card"><div class="total-dose-label">Total AZA (est.)</div><div class="total-dose-value">${azaTotal}</div></div></div>`;
+        }
+
+        function renderCycTable(cycSchedule, data) {
+            const container = document.getElementById('cycTableContainer');
+            if (!cycSchedule) return;
+            
+            const ivDose = cycSchedule.ivDoseDetails;
+            let html = `
+                <div style="font-size:0.95rem;font-weight:600;color:#4a5568;margin-bottom:8px;">
+                    💉 CYCLOPS Protocol: q2wk ×3 → q3wk ×${cycSchedule.additionalPulses} (${cycSchedule.totalPulses} total pulses)
+                </div>
+                <div style="font-size:0.85rem;color:#2563eb;margin-bottom:8px;background:#f0f4ff;padding:8px 12px;border-radius:6px;">
+                    ⚕️ ${ivDose.dose}mg per pulse · Age ${data.age}y · eGFR ${data.egfr} · Weight ${data.weight}kg<br>
+                    Base: ${ivDose.baseMgPerKg}mg/kg × ${data.weight}kg × ${ivDose.egfrAdjustment.toFixed(2)} = ${ivDose.dose}mg
+                </div>
+                <table class="cyc-table">
+                    <thead><tr><th>Pulse</th><th>Schedule</th><th>Week</th><th>Date</th><th>Dose (mg)</th><th>Cumul. (mg)</th></tr></thead>
+                    <tbody>`;
+            
+            cycSchedule.doses.forEach((d, i) => {
+                const isQ2wk = i < 3;
+                html += `<tr>
+                    <td><strong>${d.label}</strong></td>
+                    <td><span class="badge ${isQ2wk ? 'bg-primary' : 'bg-warning text-dark'}">${isQ2wk ? 'q2wk' : 'q3wk'}</span></td>
+                    <td>Week ${d.week}</td>
+                    <td><strong>${fmt(d.date)}</strong></td>
+                    <td>${d.dose}</td>
+                    <td>${d.cumulative.toLocaleString()}</td>
+                </tr>`;
+            });
+            
+            html += `<tr class="total-row"><td colspan="4"><strong>TOTAL (${cycSchedule.totalPulses} pulses)</strong></td>
+                <td><strong>${cycSchedule.totalMg.toLocaleString()} mg</strong></td>
+                <td><strong>${cycSchedule.totalG} g</strong></td></tr></tbody></table>
+                <div style="font-size:0.85rem;color:#4a5568;margin-top:6px;">
+                    📅 First 3 pulses: q2 weeks · Subsequent ${cycSchedule.additionalPulses} pulses: q3 weeks · First dose: <strong>${fmt(cycSchedule.startDate)}</strong>
+                </div>`;
+            
+            container.innerHTML = html;
+        }
+
+        function renderCycChart(cycSchedule) {
+            const canvas = document.getElementById('cycChart');
+            if (!canvas || !cycSchedule) return;
+            
+            const ctx = canvas.getContext('2d');
+            if (cycChartInstance) cycChartInstance.destroy();
+            
+            const labels = cycSchedule.doses.map(d => `W${d.week}`);
+            const doses = cycSchedule.doses.map(d => d.dose);
+            const cumulative = cycSchedule.doses.map(d => d.cumulative);
+            
+            cycChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Dose (mg)', data: doses, backgroundColor: 'rgba(239,68,68,0.85)', borderColor: '#dc2626', borderWidth: 2, order: 1, yAxisID: 'y' },
+                        { label: 'Cumulative (mg)', data: cumulative, type: 'line', borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.3, pointRadius: 6, order: 0, yAxisID: 'y1' }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { labels: { font: { size: 12, weight: '600' } } } },
+                    scales: {
+                        x: { ticks: { font: { size: 11 } }, grid: { display: false } },
+                        y: { position: 'left', title: { display: true, text: 'Dose (mg)' }, beginAtZero: true },
+                        y1: { position: 'right', title: { display: true, text: 'Cumul. (mg)' }, beginAtZero: true, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+        }
+
+        function renderAZATable(azaSchedule, data) {
+            const container = document.getElementById('azaTableContainer');
+            const isExtended = data.maintenanceChoice === 3;
+            
+            let html = `<div style="font-size:0.95rem;font-weight:600;color:#4a5568;margin-bottom:8px;">💊 Azathioprine — ${isExtended ? 'Extended' : 'Standard'} Weaning</div>
+                <div style="font-size:0.85rem;color:#065f46;margin-bottom:8px;background:#d1fae5;padding:8px 12px;border-radius:6px;">
+                    ⚕️ Start: <strong>${azaSchedule.startDose}mg/d</strong> · Duration: <strong>${isExtended ? '6yr' : '2yr'}</strong></div>
+                <table class="aza-table"><thead><tr><th>Phase</th><th>Months</th><th>Dose</th><th>Note</th></tr></thead><tbody>`;
+            
+            azaSchedule.schedule.forEach(phase => {
+                html += `<tr style="${phase.dose===0?'background:#fef2f2;':''}">
+                    <td><strong>${phase.phase}</strong></td><td>${phase.startMonth}–${phase.endMonth}</td>
+                    <td><strong>${phase.dose===0?'STOP':phase.dose+' mg'}</strong></td><td>${phase.note}</td></tr>`;
+            });
+            
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        function renderAZAChart(azaSchedule, data) {
+            const canvas = document.getElementById('azaChart');
+            if (!canvas || !azaSchedule) return;
+            
+            const ctx = canvas.getContext('2d');
+            if (azaChartInstance) azaChartInstance.destroy();
+            
+            const totalMonths = azaSchedule.totalMonths;
+            const months = Array.from({length: totalMonths + 1}, (_, i) => i);
+            const doses = [];
+            
+            azaSchedule.schedule.forEach(phase => {
+                for (let m = phase.startMonth; m <= phase.endMonth; m++) {
+                    if (m <= totalMonths) doses[m] = phase.dose;
+                }
+            });
+            
+            for (let i = 0; i <= totalMonths; i++) {
+                if (doses[i] === undefined) doses[i] = i > 0 ? doses[i-1] : azaSchedule.startDose;
+            }
+            
+            azaChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [{ label: 'AZA Dose (mg/d)', data: doses, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.15)', fill: true, tension: 0.3, pointRadius: 2, borderWidth: 3 }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Months' }, ticks: { stepSize: data.maintenanceChoice===3?6:2 } },
+                        y: { title: { display: true, text: 'mg/day' }, min: 0, max: Math.ceil(azaSchedule.startDose/25)*25+25 }
+                    }
+                }
+            });
+        }
+
+        function renderPredTableAndChart(data) {
+            const container = document.getElementById('predTableContainer');
+            const canvas = document.getElementById('predChart');
+            if (!container || !canvas) return;
+            
+            let taper = data.steroidChoice === 'pexivas' ? getPexivasTaper(data.weight) : getStandardTaper(data.weight);
+            
+            let html = `<div style="font-size:0.95rem;font-weight:600;color:#4a5568;margin-bottom:8px;">💊 Prednisone — ${data.steroidChoice==='pexivas'?'PEXIVAS':'Standard'}</div>
+                <div style="font-size:0.85rem;color:#9d174d;margin-bottom:8px;background:#fce4ec;padding:8px 12px;border-radius:6px;">
+                    ⚕️ Start: <strong>${taper[0][1]}mg/d</strong> · Total: <strong>${(calculateTotalPrednisone(taper)/1000).toFixed(1)}g</strong></div>
+                <table class="taper-table"><thead><tr><th>Wk</th><th>Dose</th><th>Date</th></tr></thead><tbody>`;
+            
+            taper.slice(0, 18).forEach(([wk, dose]) => {
+                html += `<tr><td>${wk}</td><td><strong>${dose}</strong></td><td>${fmt(addD(data.startDate, (wk-1)*7+1))}</td></tr>`;
+            });
+            
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+            
+            const ctx = canvas.getContext('2d');
+            if (predChartInstance) predChartInstance.destroy();
+            
+            const weeks = taper.map(([wk]) => wk);
+            const doses = taper.map(([, dose]) => dose);
+            
+            predChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: weeks,
+                    datasets: [{ label: 'Pred (mg/d)', data: doses, borderColor: '#db2777', backgroundColor: 'rgba(219,39,119,0.15)', fill: true, tension: 0.3, pointRadius: 2, borderWidth: 3 }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Week' }, ticks: { stepSize: 4 } },
+                        y: { title: { display: true, text: 'mg/day' }, min: 0, max: Math.ceil(Math.max(...doses)/10)*10+10 }
+                    }
+                }
+            });
+        }
+
+        function renderMonitoringChart(monitoringData, data) {
+            const canvas = document.getElementById('monitoringChart');
+            if (!canvas || !monitoringData) return;
+            
+            const ctx = canvas.getContext('2d');
+            if (monitoringChartInstance) monitoringChartInstance.destroy();
+            
+            monitoringChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: monitoringData.months,
+                    datasets: [
+                        { label: 'eGFR', data: monitoringData.egfrVals, borderColor: '#1f6bb0', backgroundColor: 'rgba(31,107,176,0.1)', fill: true, tension: 0.4, yAxisID: 'y1' },
+                        { label: 'Proteinuria', data: monitoringData.protVals, borderColor: '#c05a2a', backgroundColor: 'rgba(192,90,42,0.1)', fill: true, tension: 0.4, yAxisID: 'y2' },
+                        { label: 'ACR', data: monitoringData.acrVals, borderColor: '#2a8a5a', backgroundColor: 'rgba(42,138,90,0.1)', fill: true, tension: 0.4, borderDash: [5,5], yAxisID: 'y2' }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { title: { display: true, text: 'Months' }, ticks: { stepSize: 3 } },
+                        y1: { position: 'left', title: { display: true, text: 'eGFR' }, min: 0 },
+                        y2: { position: 'right', title: { display: true, text: 'Prot/ACR' }, min: 0, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+        }
+
+        // ==================== SAVE/LOAD FUNCTIONS ====================
+        function saveCurrentPlan() {
+            if (!currentPlanData) { showToast('No plan to save.', 'warning'); return; }
+            
+            try {
+                const plans = JSON.parse(localStorage.getItem('anca_plans') || '{}');
+                const key = `plan_${currentPlanData.patient.patientId}_${Date.now()}`;
+                plans[key] = { ...currentPlanData, savedAt: new Date().toISOString(), bvasData, akrisData };
+                localStorage.setItem('anca_plans', JSON.stringify(plans));
+                showToast('Plan saved!', 'success');
+            } catch(e) { showToast('Error saving plan.', 'danger'); }
+        }
+
+        function showSavedPlans() {
+            const modal = document.getElementById('savedPlansModal');
+            const listContainer = document.getElementById('savedPlansList');
+            
+            try {
+                const plans = JSON.parse(localStorage.getItem('anca_plans') || '{}');
+                const planEntries = Object.entries(plans);
+                
+                if (planEntries.length === 0) {
+                    listContainer.innerHTML = '<p class="text-muted text-center">No saved plans.</p>';
+                } else {
+                    let html = '';
+                    planEntries.sort((a, b) => new Date(b[1].savedAt) - new Date(a[1].savedAt));
+                    
+                    planEntries.forEach(([key, plan]) => {
+                        html += `<div class="saved-plan-item" onclick="loadPlan('${key}')">
+                            <div class="d-flex justify-content-between">
+                                <div><strong>${plan.patient.patientName}</strong><br>
+                                <small>MRN: ${plan.patient.patientId} | ${new Date(plan.savedAt).toLocaleString()}</small></div>
+                                <div><span class="badge bg-primary">${plan.patient.ancaType}</span></div>
+                            </div></div>`;
+                    });
+                    
+                    listContainer.innerHTML = html;
+                }
+                
+                if (!savedPlansModal) savedPlansModal = new bootstrap.Modal(modal);
+                savedPlansModal.show();
+            } catch(e) { showToast('Error loading plans.', 'danger'); }
+        }
+
+        function loadPlan(key) {
+            try {
+                const plans = JSON.parse(localStorage.getItem('anca_plans') || '{}');
+                const plan = plans[key];
+                if (!plan) { showToast('Plan not found.', 'warning'); return; }
+                
+                document.getElementById('patientName').value = plan.patient.patientName;
+                document.getElementById('patientId').value = plan.patient.patientId;
+                document.getElementById('dob').value = plan.patient.dob;
+                document.getElementById('sex').value = plan.patient.sex;
+                document.getElementById('weight').value = plan.patient.weight;
+                document.getElementById('height').value = plan.patient.height;
+                document.getElementById('creatinine').value = plan.patient.creatinine;
+                document.getElementById('startDate').value = fmt(plan.patient.startDate);
+                document.getElementById('ancaType').value = plan.patient.ancaType;
+                document.getElementById('inductionChoice').value = plan.patient.inductionChoice;
+                document.getElementById('maintenanceChoice').value = plan.patient.maintenanceChoice;
+                document.getElementById('steroidChoice').value = plan.patient.steroidChoice;
+                
+                bvasData = plan.bvasData;
+                akrisData = plan.akrisData;
+                calculateAgeAndEGFR();
+                toggleInductionOptions();
+                generateFullPlan();
+                
+                if (savedPlansModal) savedPlansModal.hide();
+                showToast('Plan loaded!', 'success');
+            } catch(e) { showToast('Error loading plan.', 'danger'); }
+        }
+
+        // ==================== EXPORT ====================
+        function exportToPDF() {
+            if (!currentPlanData) { showToast('No plan to export.', 'warning'); return; }
+            
+            try {
+                const element = document.getElementById('resultsSection');
+                const opt = {
+                    margin: [10,10,10,10],
+                    filename: `ANCA_Plan_${currentPlanData.patient.patientName.replace(/\s+/g,'_')}_${fmt(new Date())}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2 },
+                    jsPDF: { unit: 'mm', format: 'a3', orientation: 'portrait' }
+                };
+                
+                html2pdf().set(opt).from(element).save();
+                showToast('PDF exported!', 'success');
+            } catch(e) { showToast('Error exporting PDF.', 'danger'); }
+        }
+
+        // ==================== HELPERS ====================
+        function toggleCard(el) {
+            const body = el.nextElementSibling;
+            if (body) {
+                const isVisible = body.style.display !== 'none';
+                body.style.display = isVisible ? 'none' : 'block';
+                const icon = el.querySelector('h6');
+                if (icon) icon.textContent = icon.textContent.replace(isVisible?'▾':'▸', isVisible?'▸':'▾');
+            }
+        }
+
+        function newPlan() {
+            document.getElementById('inputSection').style.display = 'block';
+            document.getElementById('resultsSection').style.display = 'none';
+            document.getElementById('currentPatient').textContent = 'New Patient';
+            document.getElementById('exportBtn').style.display = 'none';
+            
+            if (cycChartInstance) { cycChartInstance.destroy(); cycChartInstance = null; }
+            if (azaChartInstance) { azaChartInstance.destroy(); azaChartInstance = null; }
+            if (predChartInstance) { predChartInstance.destroy(); predChartInstance = null; }
+            if (monitoringChartInstance) { monitoringChartInstance.destroy(); monitoringChartInstance = null; }
+            
+            currentPlanData = null;
+            bvasData = null;
+            akrisData = null;
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==================== EVENT LISTENERS ====================
+        window.addEventListener('resize', () => {
+            if (cycChartInstance) cycChartInstance.resize();
+            if (azaChartInstance) azaChartInstance.resize();
+            if (predChartInstance) predChartInstance.resize();
+            if (monitoringChartInstance) monitoringChartInstance.resize();
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'g') {
+                e.preventDefault();
+                if (document.getElementById('inputSection').style.display !== 'none') generateFullPlan();
+            }
+        });
+
+        // ==================== INITIALIZATION ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            setStartDateToday();
+            calculateAgeAndEGFR();
+            buildBVASForm();
+            toggleInductionOptions();
+            
+            const modalEl = document.getElementById('savedPlansModal');
+            if (modalEl) savedPlansModal = new bootstrap.Modal(modalEl);
+            
+            console.log('ANCA Planner v10.1 initialized - Fixed dosing schedules');
+        });
+    </script>
+</body>
+</html>
